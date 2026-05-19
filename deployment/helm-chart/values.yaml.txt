@@ -1,0 +1,7 @@
+image:
+  repository: java-app
+  tag: latest
+
+service:
+  type: LoadBalancer
+  port: 8080
