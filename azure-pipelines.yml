@@ -4,29 +4,64 @@ trigger:
 pool:
   vmImage: ubuntu-latest
 
+variables:
+  imageName: java-app
+  tag: latest
+
 stages:
 
-# ================= BUILD =================
+# ================= BUILD STAGE =================
 - stage: Build
-  displayName: Maven Build
+  displayName: Maven Build Stage
   jobs:
   - job: MavenBuild
     steps:
+
     - task: Maven@3
       inputs:
         mavenPomFile: 'pom.xml'
         goals: 'clean package'
+        options: '-DskipTests=true'
+        publishJUnitResults: true
+        javaHomeOption: 'JDKVersion'
+        jdkVersionOption: '1.17'
 
-# ================= DOCKER =================
+    # Publish JAR so Docker stage can use it
+    - task: PublishBuildArtifacts@1
+      inputs:
+        pathToPublish: 'target'
+        artifactName: drop
+
+
+# ================= DOCKER STAGE =================
 - stage: Docker
-  displayName: Docker Build
+  displayName: Docker Build & Push
   dependsOn: Build
   jobs:
   - job: DockerBuild
     steps:
+
+    # Download build artifact (VERY IMPORTANT)
+    - task: DownloadBuildArtifacts@0
+      inputs:
+        buildType: 'current'
+        downloadType: 'single'
+        artifactName: 'drop'
+        downloadPath: '$(System.DefaultWorkingDirectory)'
+
+    # Login to ACR
     - task: Docker@2
       inputs:
-        command: build
-        repository: java-app
+        command: login
+        containerRegistry: 'YOUR_ACR_SERVICE_CONNECTION'
+
+
+    # Build and Push Image
+    - task: Docker@2
+      inputs:
+        command: buildAndPush
+        repository: $(imageName)
         dockerfile: '**/Dockerfile'
-        tags: latest
+        containerRegistry: 'YOUR_ACR_SERVICE_CONNECTION'
+        tags: |
+          $(tag)
