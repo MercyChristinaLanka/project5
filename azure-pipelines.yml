@@ -1,0 +1,32 @@
+trigger:
+- main
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+
+# ================= BUILD =================
+- stage: Build
+  displayName: Maven Build
+  jobs:
+  - job: MavenBuild
+    steps:
+    - task: Maven@3
+      inputs:
+        mavenPomFile: 'pom.xml'
+        goals: 'clean package'
+
+# ================= DOCKER =================
+- stage: Docker
+  displayName: Docker Build
+  dependsOn: Build
+  jobs:
+  - job: DockerBuild
+    steps:
+    - task: Docker@2
+      inputs:
+        command: build
+        repository: java-app
+        dockerfile: '**/Dockerfile'
+        tags: latest
